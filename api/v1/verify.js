@@ -2,6 +2,7 @@ import { sql } from '../../lib/db.js';
 import { hashKey, limiter, json } from '../../lib/security.js';
 
 export default async function handler(req, res) {
+  if (!process.env.DATABASE_URL || !process.env.KEY_HASH_SECRET) return json(res, 503, { success: false, valid: false, code: 'SERVER_NOT_CONFIGURED', message: 'Verification service is not configured' });
   if (req.method !== 'POST') return json(res, 405, { success: false, valid: false, message: 'Method not allowed' });
   const rate = limiter();
   if (rate) { const result = await rate.limit(`verify:${req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'}`); if (!result.success) return json(res, 429, { success: false, valid: false, message: 'Too many requests' }); }
@@ -13,7 +14,9 @@ export default async function handler(req, res) {
   const deviceId = String(body.device_id || body.deviceId || body.android_id || body.device || body.uuid || '').trim() || `legacy:${hashKey(`${req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'}:${packageName}`)}`;
   console.info(JSON.stringify({ event: 'key_verify_request', game_name: gameName, package_name: packageName, app_version: appVersion, ip: req.headers['x-forwarded-for'] || 'unknown' }));
   if (!rawKey || !gameName || !packageName || !appVersion) return json(res, 400, { success: false, valid: false, code: 'MISSING_FIELDS', message: 'key, game_name, package_name and app_version are required' });
-  const rows = await sql`SELECT id, game_name, package_name, min_app_version, expires_at, status, max_devices, used_devices, device_ids FROM api_keys WHERE key_hash = ${hashKey(rawKey)} LIMIT 1`;
+  let rows;
+  try { rows = await sql`SELECT id, game_name, package_name, min_app_version, expires_at, status, max_devices, used_devices, device_ids FROM api_keys WHERE key_hash = ${hashKey(rawKey)} LIMIT 1`; }
+  catch (error) { console.error(JSON.stringify({ event: 'verification_database_error', name: error?.name || 'DatabaseError' })); return json(res, 503, { success: false, valid: false, code: 'DATABASE_UNAVAILABLE', message: 'Verification service temporarily unavailable' }); }
   const key = rows[0];
   const invalid = (code, message) => json(res, 200, { success: false, valid: false, code, message });
   if (!key) return invalid('KEY_NOT_FOUND', 'Invalid key');
