@@ -2,7 +2,7 @@
 
 ## Verify a key
 
-`POST /api/v1/verify`
+`POST /api/v1/verify` (preferred) or `POST /api/v1/verify.php` (legacy-compatible)
 
 ```json
 {
@@ -14,7 +14,7 @@
 }
 ```
 
-`license_key`, `api_key`, `game`, `package`, `version`, and `deviceId` are accepted as compatibility aliases.
+`license_key`, `api_key`, `game`, `gameName`, `package`, `packageName`, `version`, `appVersion`, `deviceId`, `android_id`, `device`, and `uuid` are accepted as compatibility aliases. `device_id` is recommended for reliable device-limit enforcement; if omitted, the server uses a legacy IP/package fallback.
 
 Valid response:
 

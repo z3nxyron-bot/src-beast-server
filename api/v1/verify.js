@@ -7,12 +7,12 @@ export default async function handler(req, res) {
   if (rate) { const result = await rate.limit(`verify:${req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'}`); if (!result.success) return json(res, 429, { success: false, valid: false, message: 'Too many requests' }); }
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const rawKey = body.key || body.license_key || body.api_key;
-  const gameName = String(body.game_name || body.game || '').trim();
-  const packageName = String(body.package_name || body.package || '').trim();
-  const appVersion = String(body.app_version || body.version || '').trim();
-  const deviceId = String(body.device_id || body.deviceId || '').trim();
+  const gameName = String(body.game_name || body.game || body.gameName || '').trim();
+  const packageName = String(body.package_name || body.package || body.packageName || '').trim();
+  const appVersion = String(body.app_version || body.version || body.appVersion || '').trim();
+  const deviceId = String(body.device_id || body.deviceId || body.android_id || body.device || body.uuid || '').trim() || `legacy:${hashKey(`${req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'}:${packageName}`)}`;
   console.info(JSON.stringify({ event: 'key_verify_request', game_name: gameName, package_name: packageName, app_version: appVersion, ip: req.headers['x-forwarded-for'] || 'unknown' }));
-  if (!rawKey || !gameName || !packageName || !appVersion || !deviceId) return json(res, 400, { success: false, valid: false, code: 'MISSING_FIELDS', message: 'key, game_name, package_name, app_version and device_id are required' });
+  if (!rawKey || !gameName || !packageName || !appVersion) return json(res, 400, { success: false, valid: false, code: 'MISSING_FIELDS', message: 'key, game_name, package_name and app_version are required' });
   const rows = await sql`SELECT id, game_name, package_name, min_app_version, expires_at, status, max_devices, used_devices, device_ids FROM api_keys WHERE key_hash = ${hashKey(rawKey)} LIMIT 1`;
   const key = rows[0];
   const invalid = (code, message) => json(res, 200, { success: false, valid: false, code, message });
